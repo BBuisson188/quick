@@ -40,6 +40,8 @@
     .suggestions button { min-height: 44px; padding: 8px 10px; background: #edf4ee; color: #163534; text-align: left; }
     .flight-detail { display: block; }
     .flight-detail strong { display: block; }
+    .flight-reset { display: none; }
+    .option:has(input:checked) .flight-reset { display: block; }
     button { width: 100%; min-height: 52px; padding: 12px 16px; border: 0; border-radius: 12px; background: #163e36; color: white; font: inherit; font-weight: 750; cursor: pointer; }
     button:disabled { opacity: .65; cursor: default; }
     #status:not(:empty) { margin-top: 12px; line-height: 1.5; }
@@ -76,10 +78,12 @@
           <h2 id="flight-title">Flight &amp; airport ride</h2>
           <fieldset>
             <legend>Flight to Colorado</legend>
-            <label class="option"><input type="radio" name="flight" value="Group flight" required><span class="flight-detail"><strong>I’m on this flight</strong><small>Delta DL0638 · Thu, Jan 28<br>Atlanta 11:43 AM → Denver 1:10 PM</small></span></label>
-            <label class="option"><input type="radio" name="flight" value="Different flight" required>I’m on a different flight</label>
-            <label class="option"><input type="radio" name="flight" value="Not yet" required>I haven’t booked yet</label>
-            <label class="option"><input type="radio" name="flight" value="Not flying" required>I’m not flying</label>
+            <label class="option"><input type="radio" name="flight" value="Group flight" data-flight-options="outbound-options" required><span class="flight-detail"><strong>I’m on this flight</strong><small>Delta DL0638 · Thu, Jan 28<br>Atlanta 11:43 AM → Denver 1:10 PM</small><small class="flight-reset">Tap again to change</small></span></label>
+            <div id="outbound-options">
+              <label class="option"><input type="radio" name="flight" value="Different flight" required>I’m on a different flight</label>
+              <label class="option"><input type="radio" name="flight" value="Not yet" required>I haven’t booked yet</label>
+              <label class="option"><input type="radio" name="flight" value="Not flying" required>I’m not flying</label>
+            </div>
             <div id="arrival" class="follow-up" hidden>
               <label class="field">Arrival airport<input name="arrival_airport" placeholder="For example, DEN" maxlength="100" required disabled></label>
               <label class="field">Arrival date<input type="date" name="arrival_date" required disabled></label>
@@ -89,10 +93,12 @@
           </fieldset>
           <fieldset>
             <legend>Flight home</legend>
-            <label class="option"><input type="radio" name="return_flight" value="Group flight" required><span class="flight-detail"><strong>I’m on this flight</strong><small>Delta DL0706 · Mon, Feb 1<br>Denver 1:01 PM → Atlanta 5:51 PM</small></span></label>
-            <label class="option"><input type="radio" name="return_flight" value="Different flight" required>I’m on a different flight</label>
-            <label class="option"><input type="radio" name="return_flight" value="Not yet" required>I haven’t booked yet</label>
-            <label class="option"><input type="radio" name="return_flight" value="Not flying" required>I’m not flying</label>
+            <label class="option"><input type="radio" name="return_flight" value="Group flight" data-flight-options="return-options" required><span class="flight-detail"><strong>I’m on this flight</strong><small>Delta DL0706 · Mon, Feb 1<br>Denver 1:01 PM → Atlanta 5:51 PM</small><small class="flight-reset">Tap again to change</small></span></label>
+            <div id="return-options">
+              <label class="option"><input type="radio" name="return_flight" value="Different flight" required>I’m on a different flight</label>
+              <label class="option"><input type="radio" name="return_flight" value="Not yet" required>I haven’t booked yet</label>
+              <label class="option"><input type="radio" name="return_flight" value="Not flying" required>I’m not flying</label>
+            </div>
             <div id="departure" class="follow-up" hidden>
               <label class="field">Departure airport<input name="departure_airport" placeholder="For example, DEN" maxlength="100" required disabled></label>
               <label class="field">Departure date<input type="date" name="departure_date" required disabled></label>
@@ -105,10 +111,6 @@
             <label class="option"><input type="radio" name="ride" value="Yes" required>Yes, count me in</label>
             <label class="option"><input type="radio" name="ride" value="No" required>No, I’m arranging my own ride</label>
             <label class="option"><input type="radio" name="ride" value="Unsure" required>I’m not sure yet</label>
-            <div id="luggage" class="follow-up" hidden>
-              <label class="field">How many regular luggage bags will you bring?<input type="number" name="regular_bags" min="0" max="20" inputmode="numeric" required disabled></label>
-              <p class="hint">Leave out ski and snowboard bags. Those go in the next section.</p>
-            </div>
           </fieldset>
         </section>
         <section class="card" aria-labelledby="gear-title">
@@ -141,6 +143,10 @@
     const endpoint = form.dataset.endpoint;
     const nameInput = form.elements.namedItem('name');
     const suggestions = document.querySelector('#name-suggestions');
+    const groupFlights = [...form.querySelectorAll('[data-flight-options]')].map(radio => ({
+      radio,
+      alternatives: document.getElementById(radio.dataset.flightOptions)
+    }));
     const names = [
       'Beau', 'Brad Meyer', 'Brad Pugh', 'Brian Boyd', 'Chad Armstrong',
       'David Ford', 'Destin Hill', 'Garry', 'Griffin Jones', 'John Rothermel',
@@ -198,17 +204,27 @@
     }
 
     function updateFields() {
-      const { attendance, flight, return_flight: returnFlight, ride, gear } = form.elements;
+      const { attendance, flight, return_flight: returnFlight, gear } = form.elements;
       const traveling = attendance.value !== 'Giving up my spot';
-      const rideChoice = ride.value;
       showFields('decision', attendance.value === '50%');
       showFields('travel', traveling);
+      for (const { radio, alternatives } of groupFlights) {
+        alternatives.hidden = radio.checked;
+      }
       showFields('arrival', traveling && flight.value === 'Different flight');
       showFields('departure', traveling && returnFlight.value === 'Different flight');
-      showFields('luggage', traveling && ['Yes', 'Unsure'].includes(rideChoice));
       showFields('gear-bags', traveling && gear.value.startsWith('Bringing'));
     }
 
+    for (const { radio, alternatives } of groupFlights) {
+      radio.addEventListener('click', () => {
+        // The alternatives are already hidden only when this radio was selected before the click.
+        if (alternatives.hidden) {
+          radio.checked = false;
+          updateFields();
+        }
+      });
+    }
     form.addEventListener('change', updateFields);
     form.addEventListener('submit', async event => {
       event.preventDefault();
