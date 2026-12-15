@@ -36,6 +36,10 @@
     .option small { display: block; color: #4e665e; margin-top: 2px; line-height: 1.4; }
     :focus-visible { outline: 3px solid #9f4c21; outline-offset: 3px; }
     .follow-up { margin-top: 14px; }
+    .suggestions { display: grid; gap: 4px; margin: -5px 0 14px; padding: 5px; list-style: none; border: 1px solid #cbd8ce; border-radius: 10px; }
+    .suggestions button { min-height: 44px; padding: 8px 10px; background: #edf4ee; color: #163534; text-align: left; }
+    .flight-detail { display: block; }
+    .flight-detail strong { display: block; }
     button { width: 100%; min-height: 52px; padding: 12px 16px; border: 0; border-radius: 12px; background: #163e36; color: white; font: inherit; font-weight: 750; cursor: pointer; }
     button:disabled { opacity: .65; cursor: default; }
     #status:not(:empty) { margin-top: 12px; line-height: 1.5; }
@@ -55,7 +59,8 @@
     <form id="check-in" method="post" data-endpoint="https://formspree.io/f/xgayyqkl" hidden>
       <section class="card" aria-labelledby="headcount">
         <h2 id="headcount">Headcount</h2>
-        <label class="field">Full name<input name="name" autocomplete="name" maxlength="100" required></label>
+        <label class="field">Your name<input name="name" autocomplete="off" maxlength="100" placeholder="Start typing your name" aria-controls="name-suggestions" required></label>
+        <ul id="name-suggestions" class="suggestions" aria-label="Matching names" hidden></ul>
         <fieldset>
           <legend>How certain are you that you’re coming?</legend>
           <p class="hint">We have a waitlist, so an early heads-up gives someone else time to plan.</p>
@@ -70,15 +75,29 @@
         <section class="card" aria-labelledby="flight-title">
           <h2 id="flight-title">Flight &amp; airport ride</h2>
           <fieldset>
-            <legend>Have you booked your flight?</legend>
-            <label class="option"><input type="radio" name="flight" value="Booked" required>Booked</label>
-            <label class="option"><input type="radio" name="flight" value="Not yet" required>Not yet</label>
+            <legend>Flight to Colorado</legend>
+            <label class="option"><input type="radio" name="flight" value="Group flight" required><span class="flight-detail"><strong>I’m on this flight</strong><small>Delta DL0638 · Thu, Jan 28<br>Atlanta 11:43 AM → Denver 1:10 PM</small></span></label>
+            <label class="option"><input type="radio" name="flight" value="Different flight" required>I’m on a different flight</label>
+            <label class="option"><input type="radio" name="flight" value="Not yet" required>I haven’t booked yet</label>
             <label class="option"><input type="radio" name="flight" value="Not flying" required>I’m not flying</label>
             <div id="arrival" class="follow-up" hidden>
               <label class="field">Arrival airport<input name="arrival_airport" placeholder="For example, DEN" maxlength="100" required disabled></label>
               <label class="field">Arrival date<input type="date" name="arrival_date" required disabled></label>
               <label class="field">Arrival time at the airport<input type="time" name="arrival_time" required disabled></label>
-              <label class="field">Inbound flight number (optional)<input name="flight_number" placeholder="For example, UA 123" maxlength="30" disabled></label>
+              <label class="field">Flight number<input name="flight_number" placeholder="For example, UA 123" maxlength="30" required disabled></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Flight home</legend>
+            <label class="option"><input type="radio" name="return_flight" value="Group flight" required><span class="flight-detail"><strong>I’m on this flight</strong><small>Delta DL0706 · Mon, Feb 1<br>Denver 1:01 PM → Atlanta 5:51 PM</small></span></label>
+            <label class="option"><input type="radio" name="return_flight" value="Different flight" required>I’m on a different flight</label>
+            <label class="option"><input type="radio" name="return_flight" value="Not yet" required>I haven’t booked yet</label>
+            <label class="option"><input type="radio" name="return_flight" value="Not flying" required>I’m not flying</label>
+            <div id="departure" class="follow-up" hidden>
+              <label class="field">Departure airport<input name="departure_airport" placeholder="For example, DEN" maxlength="100" required disabled></label>
+              <label class="field">Departure date<input type="date" name="departure_date" required disabled></label>
+              <label class="field">Departure time at the airport<input type="time" name="departure_time" required disabled></label>
+              <label class="field">Flight number<input name="return_flight_number" placeholder="For example, UA 123" maxlength="30" required disabled></label>
             </div>
           </fieldset>
           <fieldset>
@@ -120,6 +139,57 @@
     const send = document.querySelector('#send');
     const status = document.querySelector('#status');
     const endpoint = form.dataset.endpoint;
+    const nameInput = form.elements.namedItem('name');
+    const suggestions = document.querySelector('#name-suggestions');
+    const names = [
+      'Beau', 'Brad Meyer', 'Brad Pugh', 'Brian Boyd', 'Chad Armstrong',
+      'David Ford', 'Destin Hill', 'Garry', 'Griffin Jones', 'John Rothermel',
+      'Kirk Susong', 'Matt Jarrett', 'Moses Waindi', 'Robert Stickel',
+      'Ryan Haumschild', 'Willim Warren'
+    ];
+
+    function closeSuggestions() {
+      suggestions.hidden = true;
+    }
+
+    function suggestNames() {
+      const query = nameInput.value.trim().toLowerCase();
+      const matches = query ? names.filter(name => {
+        const words = name.toLowerCase().split(' ');
+        return words.some((_, index) => words.slice(index).join(' ').startsWith(query));
+      }) : [];
+      suggestions.replaceChildren();
+      suggestions.hidden = matches.length === 0;
+      for (const name of matches) {
+        const item = document.createElement('li');
+        const option = document.createElement('button');
+        option.type = 'button';
+        option.textContent = name;
+        option.addEventListener('click', () => {
+          nameInput.value = name;
+          closeSuggestions();
+          nameInput.focus();
+        });
+        item.append(option);
+        suggestions.append(item);
+      }
+    }
+
+    nameInput.addEventListener('input', suggestNames);
+    form.addEventListener('focusout', event => {
+      if (event.relatedTarget !== nameInput && !suggestions.contains(event.relatedTarget)) closeSuggestions();
+    });
+    form.addEventListener('keydown', event => {
+      if (suggestions.hidden) return;
+      if (event.key === 'Escape') {
+        closeSuggestions();
+        nameInput.focus();
+      }
+      if (event.key === 'ArrowDown' && event.target === nameInput) {
+        event.preventDefault();
+        suggestions.querySelector('button').focus();
+      }
+    });
 
     function showFields(id, visible) {
       const group = document.getElementById(id);
@@ -128,12 +198,13 @@
     }
 
     function updateFields() {
-      const { attendance, flight, ride, gear } = form.elements;
+      const { attendance, flight, return_flight: returnFlight, ride, gear } = form.elements;
       const traveling = attendance.value !== 'Giving up my spot';
       const rideChoice = ride.value;
       showFields('decision', attendance.value === '50%');
       showFields('travel', traveling);
-      showFields('arrival', traveling && flight.value === 'Booked');
+      showFields('arrival', traveling && flight.value === 'Different flight');
+      showFields('departure', traveling && returnFlight.value === 'Different flight');
       showFields('luggage', traveling && ['Yes', 'Unsure'].includes(rideChoice));
       showFields('gear-bags', traveling && gear.value.startsWith('Bringing'));
     }
@@ -143,6 +214,18 @@
       event.preventDefault();
       if (!endpoint || send.disabled) return;
       const data = new FormData(form);
+      if (data.get('flight') === 'Group flight') {
+        data.set('arrival_airport', 'DEN');
+        data.set('arrival_date', '2027-01-28');
+        data.set('arrival_time', '13:10');
+        data.set('flight_number', 'DL0638');
+      }
+      if (data.get('return_flight') === 'Group flight') {
+        data.set('departure_airport', 'DEN');
+        data.set('departure_date', '2027-02-01');
+        data.set('departure_time', '13:01');
+        data.set('return_flight_number', 'DL0706');
+      }
       data.set('name', data.get('name').trim());
       if (!data.get('name')) {
         status.textContent = 'Enter your name before sending.';
