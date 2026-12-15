@@ -129,7 +129,11 @@
               <option>Not skiing or snowboarding</option>
             </select>
           </label>
-          <label id="gear-bags" class="field follow-up" hidden>How many ski or snowboard bags are you bringing?<input type="number" name="gear_bags" min="1" max="10" inputmode="numeric" required disabled></label>
+          <fieldset id="gear-bag" class="follow-up" hidden>
+            <legend>Are you bringing a ski or snowboard bag?</legend>
+            <label class="option"><input type="radio" name="gear_bag" value="Yes" required disabled>Yes</label>
+            <label class="option"><input type="radio" name="gear_bag" value="No" required disabled>No</label>
+          </fieldset>
         </section>
       </div>
       <button id="send" type="submit">Send my check-in</button>
@@ -171,10 +175,11 @@
         const option = document.createElement('button');
         option.type = 'button';
         option.textContent = name;
-        option.addEventListener('click', () => {
+        option.addEventListener('click', event => {
           nameInput.value = name;
           closeSuggestions();
-          nameInput.focus();
+          if (event.detail === 0) nameInput.focus();
+          else nameInput.blur();
         });
         item.append(option);
         suggestions.append(item);
@@ -182,8 +187,13 @@
     }
 
     nameInput.addEventListener('input', suggestNames);
-    form.addEventListener('focusout', event => {
-      if (event.relatedTarget !== nameInput && !suggestions.contains(event.relatedTarget)) closeSuggestions();
+    // Touch browsers can blur the input before dispatching the suggestion's click.
+    document.addEventListener('pointerdown', event => {
+      if (event.target.closest('#name-suggestions button')) {
+        event.preventDefault();
+      } else if (event.target !== nameInput && !suggestions.contains(event.target)) {
+        closeSuggestions();
+      }
     });
     form.addEventListener('keydown', event => {
       if (suggestions.hidden) return;
@@ -213,7 +223,7 @@
       }
       showFields('arrival', traveling && flight.value === 'Different flight');
       showFields('departure', traveling && returnFlight.value === 'Different flight');
-      showFields('gear-bags', traveling && gear.value.startsWith('Bringing'));
+      showFields('gear-bag', traveling && gear.value.startsWith('Bringing'));
     }
 
     for (const { radio, alternatives } of groupFlights) {
